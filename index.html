@@ -1,0 +1,93 @@
+﻿<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agenda CRUD - Frontend</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; }
+        #contact-list { list-style: none; padding: 0; }
+        #contact-list li { margin-bottom: 10px; padding: 15px; border: 1px solid #ccc; display: flex; justify-content: space-between; align-items: center; border-radius: 5px;}
+        button { margin-left: 5px; cursor: pointer; padding: 5px 10px;}
+        input { padding: 8px; margin-right: 5px; margin-bottom: 10px; }
+        .form-group { margin-bottom: 20px; padding: 15px; background: #f9f9f9; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <h1>📋 Agenda de Contatos</h1>
+    <div class="form-group">
+        <h2>Adicionar Novo Contato</h2>
+        <form id="create-form">
+            <input type="text" id="name" placeholder="Nome" required>
+            <input type="text" id="phone" placeholder="Telefone" required>
+            <input type="email" id="email" placeholder="Email (Opcional)">
+            <button type="submit">Cadastrar</button>
+        </form>
+    </div>
+    <hr>
+    <h2>Lista de Contatos</h2>
+    <ul id="contact-list"></ul>
+    <script>
+        const API_URL = 'http://localhost:3000/api/contacts';
+        const contactList = document.getElementById('contact-list');
+        const createForm = document.getElementById('create-form');
+
+        async function fetchContacts() {
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) throw new Error('Erro API');
+                const contacts = await response.json();
+                contactList.innerHTML = ''; 
+                contacts.forEach(contact => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `
+                        <span><strong>${contact.name}</strong><br><small>${contact.phone} | ${contact.email || '-'}</small></span>
+                        <div>
+                            <button onclick="handleEditPrompt(${contact.id}, '${contact.name}', '${contact.phone}', '${contact.email}')">✏️ Editar</button>
+                            <button onclick="handleDelete(${contact.id})" style="color:red;">🗑️ Excluir</button>
+                        </div>
+                    `;
+                    contactList.appendChild(li);
+                });
+            } catch (error) {
+                console.error(error);
+                contactList.innerHTML = '<li>Erro ao carregar. Verifique o servidor.</li>';
+            }
+        }
+
+        createForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const [name, phone, email] = ['name','phone','email'].map(id => document.getElementById(id).value);
+            await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, phone, email })
+            });
+            createForm.reset();
+            fetchContacts();
+        });
+
+        window.handleEditPrompt = function(id, name, phone, email) {
+            const newName = prompt('Nome:', name);
+            if (!newName) return;
+            const newPhone = prompt('Telefone:', phone);
+            if (!newPhone) return;
+            const newEmail = prompt('Email:', email);
+            
+            fetch(`${API_URL}/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: newName, phone: newPhone, email: newEmail })
+            }).then(fetchContacts);
+        }
+
+        window.handleDelete = async function(id) {
+            if (confirm('Excluir este contato?')) {
+                await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+                fetchContacts();
+            }
+        }
+        document.addEventListener('DOMContentLoaded', fetchContacts);
+    </script>
+</body>
+</html>
